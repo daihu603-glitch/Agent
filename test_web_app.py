@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import socket
 import subprocess
@@ -165,7 +166,12 @@ class WebAppTests(unittest.TestCase):
         path = self.source / "package.json"
         path.write_text(json.dumps(manifest), encoding="utf-8")
         before = {item.relative_to(self.root): item.read_bytes() for item in self.root.rglob("*") if item.is_file()}
-        with patch.object(development, "inspect_dev_project", wraps=development.inspect_dev_project) as inspect, \
+        # CI machines can contain unrelated service passwords whose values
+        # collide with public metadata keys. This is a schema/IO test, so keep
+        # the real PATH but isolate ambient credentials; redaction tests retain
+        # their own explicit credential fixtures.
+        with patch.dict(os.environ, development._tool_environment(), clear=True), \
+                patch.object(development, "inspect_dev_project", wraps=development.inspect_dev_project) as inspect, \
                 patch.object(subprocess, "Popen") as popen, patch.object(subprocess, "run") as command, \
                 patch.object(socket, "create_connection") as network, patch.object(urllib.request, "urlopen") as fetch:
             result = product.doctor(self.project)

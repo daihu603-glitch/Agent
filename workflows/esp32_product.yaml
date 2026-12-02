@@ -1,0 +1,86 @@
+name: ESP32 客户产品全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+  target: esp32s3
+  serial_port: ""
+  partitions: partitions.csv
+  stress_command: version
+  stress_expect: OK
+  stress_cycles: "100"
+
+steps:
+  - id: baseline
+    title: ESP32 需求与 SDK 基线
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}。
+      读取 {{vars.project_dir}} 的 CMake、sdkconfig、分区表、组件和现有代码。
+      用 query_knowledge 查询 ESP32 产品开发知识，核对芯片/Flash/PSRAM/IDF/RF/功耗与 OTA 要求。
+
+  - id: design
+    title: 组件、任务、升级与测试设计
+    task: |
+      基线：{{steps.baseline}}
+      设计组件、FreeRTOS 任务/队列、Wi-Fi/BLE 状态机、NVS 版本迁移、日志、版本接口、OTA/回滚和量产安全。
+      用 validate_esp32_partitions 检查 {{vars.project_dir}}/{{vars.partitions}}，用 check_esp32_sdkconfig 检查配置。
+      为每条需求 update_traceability(design/tests)，保存 design.md 与 hil_ota_test_plan.md。
+
+  - id: implement
+    title: 功能实现与静态审查
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.project_dir}} 实现需求，检查 ISR/Flash cache、任务栈、超时、断线重连、内存与 NVS 掉电一致性。
+      更新 code/tests 追踪，列出实际修改文件和未实现项。
+
+  - id: build
+    title: 构建、容量与 OTA 产物
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      用 build_esp32 编译 {{vars.project_dir}} target={{vars.target}}，失败最小修复重编。
+      用 esp32_size 分析容量，用 prepare_esp32_ota 准备 {{vars.version}} 产物（只准备，不升级）。
+      保存 app.elf/map/sdkconfig/flasher_args 和构建环境。
+
+  - id: flash
+    title: 烧录与版本绑定（确认）
+    confirm: true
+    task: |
+      构建：{{steps.build}}
+      用 flash_esp32 烧录 {{vars.project_dir}} 到 {{vars.serial_port}}。
+      读取启动日志，核对 target、分区、版本和复位原因；用 compare_firmware_version 确认 {{vars.version}}。
+      Brownout/WDT/Guru Meditation 用 analyze_embedded_log 与 symbolize_addresses 定位。
+
+  - id: acceptance
+    title: 功能、断连与 OTA 验收
+    task: |
+      烧录：{{steps.flash}}
+      执行功能、边界、Wi-Fi/BLE 断连重连、NVS 掉电、看门狗、内存/任务栈测试。
+      若要求 OTA，验证正常升级、下载中断、错误镜像、启动失败回滚和版本防回滚；不能仅生成 OTA 包就标记通过。
+      逐项 record_acceptance_result 并保存原始证据。
+
+  - id: stress
+    title: 长稳与功耗验收（确认）
+    confirm: true
+    task: |
+      功能验收：{{steps.acceptance}}
+      用 run_stress_test 执行 {{vars.stress_cycles}} 次 {{vars.stress_command}}，期望 {{vars.stress_expect}}。
+      按需求测量功耗、重连时间、内存趋势、丢包与复位次数；version 循环不能替代网络/功耗专项测试。
+      记录 NFR 结果和失败项。
+
+  - id: trace
+    title: 追踪与交付门禁
+    task: |
+      构建：{{steps.build}}
+      烧录：{{steps.flash}}
+      验收：{{steps.acceptance}}
+      长稳：{{steps.stress}}
+      生成 traceability_report 和 check_delivery_gate，检查每条需求证据与版本一致。
+
+  - id: deliver
+    title: ESP32 正式交付（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      PASS 后 package_delivery：bootloader/app/分区表、OTA 包、ELF/map/sdkconfig、源码、烧录/OTA/恢复说明和报告。
+      verify_delivery_package 校验；eFuse/安全启动未验证时明确列为客户量产前置项，不自动操作。

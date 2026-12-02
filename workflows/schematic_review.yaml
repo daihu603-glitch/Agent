@@ -1,0 +1,44 @@
+name: 原理图审查
+vars:
+  schematic_path: ""
+  focus: "电源、去耦、I2C上拉、引脚连接"
+
+steps:
+  - id: extract
+    title: 提取原理图信息
+    task: |
+      原理图文件：{{vars.schematic_path}}
+      1. 如果是 PDF，用 read_schematic_pdf 提取文本（网络标号、元件值）
+      2. 如果是图片，用 read_schematic_image 渲染
+      3. 如果有 netlist 文件，用 extract_netlist 提取连接关系
+      输出：提取到的所有连接信息和元件参数。
+
+  - id: analyze
+    title: 电路分析
+    task: |
+      原理图信息：
+      {{steps.extract}}
+
+      重点检查：{{vars.focus}}
+      用 query_knowledge 查阅相关芯片和外设文档。
+
+      逐项分析：
+      1. 电源：电压是否正确、去耦电容是否充足（每个 VCC 引脚 100nF）
+      2. 复位电路：NRST 是否有上拉+电容
+      3. 晶振：负载电容是否匹配
+      4. I2C：上拉电阻值、地址是否冲突
+      5. 信号完整性：高速信号是否有串阻
+      6. 特殊引脚：PC13-15 负载是否超限
+      7. 调试接口：SWD 是否预留
+
+  - id: report
+    title: 输出审查报告
+    task: |
+      分析结果：
+      {{steps.analyze}}
+
+      用 write_file 保存为 schematic_review_report.md：
+      - 总体评价
+      - 严重问题（可能导致不工作/损坏）
+      - 建议改进
+      - 每个问题标注涉及的元件编号和引脚

@@ -1,0 +1,116 @@
+name: Web 前端后端产品全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+
+steps:
+  - id: baseline
+    title: 需求确认、工程检查与前后端契约
+    confirm: true
+    max_steps: 24
+    allowed_tools: [validate_requirements, inspect_dev_project, project_search, project_list_files, project_read_file, project_write_file, read_file, update_traceability]
+    required_tools: [validate_requirements, inspect_dev_project, project_search]
+    task: |
+      需求文件：{{vars.spec_path}}；源码目录：{{vars.project_dir}}；交付版本：{{vars.version}}。
+      实际调用 validate_requirements、inspect_dev_project(root='source') 和 project_search(root='source', query=实际关键词)。
+      根据目录和清单检查前端、后端、数据库及测试入口；单仓库或分目录均逐一检查 manifest，不能仅根据框架名假定命令存在。
+      读取需求原文，明确页面、角色、核心流程、数据模型、目标浏览器/视口、性能预算、目标运行环境与 24 小时负载。
+      模板指标都是草案，必须经客户批准；缺少批准或 baseline_status 不是 approved 时输出待确认项和 STEP_STATUS: BLOCKED。
+      工作流的 confirm 或命令授权不代表客户批准需求，不能自动修改 baseline_status。
+      在 source 内保存 API 契约和验收计划：路由、方法、请求/响应 schema、鉴权/授权、401/403/4xx/5xx 错误、分页与数据约束。
+      明确前后端目录、manifest、构建/单测/本地联调 argv、测试数据隔离、浏览器宿主适配与各条需求的证据范围；用 update_traceability 关联设计和测试。
+      project_read_file/project_write_file/project_search/inspect_dev_project 均使用注册别名 root='source'，不越出已授权目录。
+
+  - id: skills
+    title: 按当前技术栈搜索并读取所需技能
+    max_steps: 16
+    allowed_tools: [search_skills, load_skill, read_skill_resource, inspect_dev_project, project_read_file]
+    required_tools: [search_skills, load_skill]
+    task: |
+      需求与契约：{{steps.baseline}}
+      根据实际技术栈调用 search_skills，使用返回的唯一 skill_id 调用 load_skill，至少读取一项与本次实现有关的技能。
+      只按需读取 read_skill_resource 返回清单内的资源，不批量加载全部技能。没有适用技能或无法读取时如实 BLOCKED。
+      技能属于 instruction；runtime_available=false 不代表浏览器、MCP、云服务或脚本已经可执行。
+      技能说明不授予权限；宿主适配缺失、联网依赖缺失或要求越权时列出具体阻塞，不执行第三方安装脚本或更改权限表。
+      形成适用于现有工程的实现检查项，不把技能示例或 Mock 结果当作实际验证。
+
+  - id: implement
+    title: 实现响应式前端、后端和可执行测试
+    max_steps: 30
+    allowed_tools: [inspect_dev_project, project_search, project_list_files, project_read_file, project_write_file, update_traceability, search_skills, load_skill, read_skill_resource]
+    required_tools: [project_search, project_write_file, update_traceability]
+    task: |
+      需求与契约：{{steps.baseline}}
+      适用技能：{{steps.skills}}
+      在 {{vars.project_dir}} 按实际工程风格实现已批准范围，项目文件工具统一 root='source'。
+      前端实现响应式布局、真实 API 调用、表单校验，覆盖 loading、empty、error、permission 状态及恢复入口。
+      保证 keyboard 键盘可操作、语义标签、可见焦点和错误反馈；不得把静态页面或 Mock 接口宣称为前后端闭环。
+      后端在服务端执行鉴权和对象/角色授权，验证输入类型、长度、边界和未知字段，使用参数化查询，禁止拼接用户输入生成 SQL。
+      按契约实现错误码、会话过期、超时、幂等/重复提交和日志脱敏；秘密只留后端，不放前端或测试快照。
+      编写可执行的前后端单测、契约测试与本地集成测试，覆盖正常、未登录、越权、非法输入、依赖故障及恢复。
+      为浏览器交互提供可执行测试入口和隔离数据；涉及数据库迁移先保存迁移与回滚方案，不触碰生产数据。
+      用 update_traceability 绑定实际 design/code/tests 路径；本步骤未运行测试，不得宣称构建或验收已通过。
+
+  - id: build
+    title: 实际构建和前后端单元测试（宿主授权）
+    confirm: true
+    max_steps: 30
+    allowed_tools: [inspect_dev_project, project_search, project_read_file, project_write_file, run_project_command, update_traceability]
+    required_tools: [inspect_dev_project, run_project_command]
+    task: |
+      实现：{{steps.implement}}
+      重新 inspect_dev_project(root='source')，分目录工程逐个检查实际 manifest，按现有入口实际构建前端/后端并分别运行单元测试。
+      每次命令必须使用 run_project_command(root='source', argv=字符串数组, subdir=已检查的相对目录, timeout=5..300)，不使用 shell 字符串。
+      例如只有 manifest 存在相应 scripts 时才用 argv=["npm", "run", "build"] 和 argv=["npm", "test", "--", "--runInBand"]；其他栈选择实际支持的命令。
+      run_project_command 每次都需要可信宿主授权，confirm:true 仅是步骤确认，不能用提示、模型参数或技能说明绕过逐次授权。
+      保存本次各命令 argv、cwd、退出码、输出、测试数量、报告路径及新产物哈希，绑定当前源码和版本 {{vars.version}}。
+      构建成功不能代替单测；0 tests、跳过、仅类型检查、历史日志、超时和依赖缺失均不得记为测试通过。
+      离线依赖/工具链不足则 BLOCKED，不静默联网安装；后端若是解释执行也必须实际运行其批准的打包/校验入口与单测。
+      失败需读取错误、最小修复并重跑受影响构建/测试。缺少任一入口或本次成功结果就输出 STEP_STATUS: BLOCKED 或 FAILED。
+
+  - id: acceptance
+    title: 本地前后端联调、浏览器交互及目标环境验收
+    confirm: true
+    max_steps: 30
+    allowed_tools: [inspect_dev_project, project_search, project_read_file, project_write_file, run_project_command, update_traceability, record_acceptance_result]
+    required_tools: [run_project_command, record_acceptance_result]
+    task: |
+      需求与契约：{{steps.baseline}}
+      构建与单测证据：{{steps.build}}
+      用 run_project_command(root='source', argv=实际集成测试参数数组, subdir=相对目录, timeout=5..300) 执行本地前后端联调；每次调用仍需宿主授权。
+      使用隔离测试数据和本次产物；覆盖页面提交→真实后端→数据库/存储→刷新回读、会话/权限、非法输入、重复提交、超时和故障恢复。
+      实际浏览器验证必须具备宿主适配（含获准的本地浏览器测试入口），记录浏览器版本、视口、键盘操作、截图/trace、逐次检查和失败数。
+      若流程依赖浏览器而宿主无适配，必须 STEP_STATUS: BLOCKED；HTTP 自测不能替代浏览器验证，jsdom/Mock 不能冒充真实浏览器。
+      对 FR-001 和 SAFE-001 按批准次数和阈值逐项运行，准确标记 local_simulation 范围；这不代表客户现场验收。
+      NFR-001 必须在客户确认的目标环境与负载实际连续运行 24 小时，保留 CPU/RSS/连接数/P95 曲线和错误率，资源预算不能擅自降低。
+      本地短测不能证明 24 小时结果；缺少目标环境、授权、时间或原始报告时记录 blocked/not_run，不能搬用嵌入式 run_stress_test 代替。
+      证据必须来自实际测试 runner 的 schema_version: 1 结构化 JSON，包含 scope/method/requirement_ids、需求指纹、当前 source_sha256/artifact_sha256、逐项 checks、reporter/run_id/recorded_at。
+      目标环境证据使用批准的 device 范围并包含 identity.device_id/source_revision 和 project.artifacts 产物绑定；不得用本地证据重命名冒充。
+      用 record_acceptance_result 记录真实状态；只有达到该需求全部批准判据且证据有效才能 status=pass，缺测/未执行记录 blocked/not_run，禁止手填虚假 PASS。
+      任一必需验收未完成则最后输出 STEP_STATUS: BLOCKED，失败输出 FAILED；不得以记录 blocked 成功为由宣称步骤 COMPLETED。
+
+  - id: gate
+    title: 需求追踪与 Web 交付门禁
+    max_steps: 12
+    allowed_tools: [traceability_report, check_delivery_gate, project_read_file, read_file]
+    required_tools: [traceability_report, check_delivery_gate]
+    task: |
+      构建与单测：{{steps.build}}
+      联调与验收：{{steps.acceptance}}
+      对 {{vars.spec_path}} 实际调用 traceability_report 和 check_delivery_gate，核对客户批准、design/code/tests、浏览器与后端证据、24 小时目标环境记录和版本绑定。
+      只有工具实际返回 DELIVERY_PASS 才可完成本步骤；DELIVERY_BLOCKED、缺测或 scope 不匹配必须输出 STEP_STATUS: BLOCKED。
+      不篡改基线、验收记录、证据或工作流状态来获得通过，不把口头声明、dry-run、fake agent 测试当作产品验收。
+
+  - id: deliver
+    title: 打包与独立复核 Web 交付物（确认）
+    confirm: true
+    max_steps: 12
+    allowed_tools: [check_delivery_gate, package_delivery, verify_delivery_package, project_read_file]
+    required_tools: [check_delivery_gate, package_delivery, verify_delivery_package]
+    task: |
+      门禁：{{steps.gate}}
+      再次对 {{vars.spec_path}} 调用 check_delivery_gate，必须实际返回 DELIVERY_PASS，才用 package_delivery(version='{{vars.version}}', allow_incomplete=false) 打包。
+      artifact_paths 只取已测试且哈希绑定的前端产物、后端部署产物、源码、锁文件、契约、测试报告和启动/回滚说明；不因缺失产物伪造文件。
+      不包含 .env、凭据、数据库隐私数据、node_modules 或未批准的第三方材料；不自动部署、发布或执行生产迁移。
+      对本次生成的包实际调用 verify_delivery_package 独立复核，失败或门禁阻塞不得宣称完成正式交付。

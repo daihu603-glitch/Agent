@@ -1,0 +1,18 @@
+# 复制为本机 config.yaml 后按实际环境配置；不填写密钥值。
+agent:
+  provider: deepseek
+  model: deepseek-chat
+  api_key_env: DEEPSEEK_API_KEY
+  max_steps: 30
+  context_chars: 120000
+  workspace: ./workspace
+  project_roots: []
+hardware: {}
+toolchain: {}
+android: {}
+ai: {}
+opcua:
+  demo_endpoint: opc.tcp://127.0.0.1:4840/agent/demo
+  allowed_endpoints: []
+  writable_nodes:
+    - ns=2;s=Demo.Setpoint

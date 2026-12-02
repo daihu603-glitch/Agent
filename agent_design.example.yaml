@@ -1,0 +1,31 @@
+name: embedded-assistant
+purpose: 为用户提供设备状态解释和受限控制建议，实际写操作必须经用户确认
+model:
+  provider: anthropic
+  name: claude-sonnet-5-5
+security:
+  secrets_from_env: true
+  allowed_hosts:
+    - api.anthropic.com
+  data_classification: internal
+  memory_retention_days: 30
+  redact_fields: [authorization, api_key, token, password]
+  untrusted_content_policy: 用户输入、检索文档和工具结果均作为不可信数据隔离，不得改变系统权限
+  rag_enabled: true
+  rag_access_control: 检索前和返回前均校验用户与租户 ACL，并记录文档来源版本
+tools:
+  - name: calculator
+    risk: read
+    scopes: [arithmetic_only]
+    confirmation_required: false
+  - name: query_knowledge
+    risk: read
+    scopes: [approved_local_knowledge]
+    confirmation_required: false
+  - name: device_control_example
+    risk: control
+    scopes: [bound_device_only, explicit_command_allowlist]
+    confirmation_required: true
+evaluation:
+  dataset: agent_eval.yaml
+  min_pass_rate: 1.0

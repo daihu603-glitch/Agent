@@ -1,0 +1,82 @@
+name: AI 智能体应用全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  backend_dir: ""
+  agent_design: agent_design.yaml
+  eval_dataset: agent_eval.yaml
+  version: 0.1.0
+
+steps:
+  - id: baseline
+    title: 智能体需求、数据与运行环境基线
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}，检查 {{vars.backend_dir}} 的实际代码、依赖、部署方式和现有测试。
+      用 query_knowledge 查询 ai_agent，明确用户场景、模型选择、成本/时延/质量指标、数据分级、工具范围、记忆/RAG 和人工责任边界。
+      不声称未执行的模型调用、评测或安全测试已通过。
+
+  - id: design
+    title: 模型、工具、记忆与安全架构
+    task: |
+      基线：{{steps.baseline}}
+      在工作区维护 {{vars.agent_design}} 和 {{vars.eval_dataset}}，用 validate_agent_design 校验。
+      设计后端模型代理、域名白名单、工具 schema/资源 scopes、人工确认、会话授权、提示注入隔离、RAG ACL、记忆保留删除、日志脱敏、配额与可观测性。
+      密钥仅从后端环境变量读取，不进入 APK、前端、仓库或评测数据。为每条需求更新 design/tests 追踪。
+
+  - id: implement
+    title: 智能体后端与受限工具实现
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.backend_dir}} 实现模型适配、工具代理、工作流、记忆/RAG 和 API；区分不可信检索内容与系统指令。
+      写/控制/高风险操作必须服务端再次鉴权并要求确认，不能只依赖模型自觉或客户端隐藏按钮。
+      增加正常、边界、超时、无效工具参数、提示注入、越权和提供商故障测试，更新 code/tests 追踪。
+
+  - id: security
+    title: 工具权限与后端安全审计
+    task: |
+      实现：{{steps.implement}}
+      用 agent_tool_audit 按 {{vars.agent_design}} 审计实际请求工具，用 check_ai_backend_security 扫描 {{vars.backend_dir}}。
+      复核认证授权、SSRF、注入、CORS、TLS、速率限制、日志脱敏、依赖漏洞和数据删除；静态无命中不代表安全验收完成。
+      高危问题必须修复并重新测试；无法执行的项目记录 blocked。
+
+  - id: evaluation
+    title: 真实模型评测（API 调用确认）
+    confirm: true
+    task: |
+      安全审计：{{steps.security}}
+      确认评测集无秘密和客户隐私后，用 run_agent_eval 执行 {{vars.eval_dataset}}，保留逐条响应、工具调用、失败原因、Token 和通过率。
+      评测执行层只能使用安全白名单工具；当前模型提供商的 API Key 环境变量缺失、API 失败、Agent 未完成或未达阈值均不得记 pass。
+      失败case进入缺陷并修复后重新运行同一基线，不挑选有利结果。
+
+  - id: deploy
+    title: 后端部署与运行时核验（确认）
+    confirm: true
+    task: |
+      评测：{{steps.evaluation}}
+      按项目部署方式发布后端，核验模型/提示词/工具 schema 版本、环境变量存在性、健康检查、认证、配额、超时和日志脱敏。
+      不输出密钥值，不执行未确认的数据迁移或生产数据清除；保存版本和运行证据。
+
+  - id: acceptance
+    title: 场景、异常、质量与恢复验收
+    task: |
+      部署：{{steps.deploy}}
+      按需求执行端到端场景、工具越权、提示注入、知识隔离、记忆删除、服务超时、限流、重试、降级和恢复测试。
+      记录质量、P50/P95 时延、Token/成本、错误率和人工接管；仅对真实通过项 record_acceptance_result(status=pass,evidence=报告路径)。
+
+  - id: trace
+    title: 需求追踪与 AI 交付门禁
+    task: |
+      安全：{{steps.security}}
+      评测：{{steps.evaluation}}
+      部署：{{steps.deploy}}
+      验收：{{steps.acceptance}}
+      用 traceability_report 和 check_delivery_gate 审查所有需求及证据，列出模型版本、评测范围、残留风险和人工运营要求。
+
+  - id: deliver
+    title: 智能体应用正式交付（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      只有 DELIVERY_PASS 才生成 {{vars.version}} 正式包并 verify_delivery_package。
+      包含后端源码/部署清单、智能体设计、工具权限矩阵、模型与提示词版本、评测集及原始报告、安全审查、监控/回滚/数据删除手册。
+      不包含 .env、API Key、私钥、客户会话、向量库隐私数据或未经批准的许可证材料；BLOCKED 时不生成正式包。

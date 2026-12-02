@@ -1,0 +1,12 @@
+name: 真实模型最小工具闭环
+vars: {}
+steps:
+  - id: calculate
+    title: 计算工具调用与回传
+    allowed_tools: [calculator]
+    required_tools: [calculator]
+    max_steps: 4
+    task: |
+      必须实际调用 calculator 计算 6*7，检查工具结果等于 42。
+      返回计算结果以及工具调用完成说明，最后一行按工作流约定输出状态。
+      不得用心算冒充工具调用，不能调用时返回 STEP_STATUS: BLOCKED。

@@ -174,9 +174,12 @@ class DevelopmentToolsTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows native output encoding")
     def test_native_chinese_output_decodes_without_losing_paths(self):
         import ctypes
-        codepage = ctypes.windll.kernel32.GetOEMCP()
+        # Exercise Chinese OEM output even on English Windows runners (CP437
+        # cannot encode Chinese at all); retain the real subprocess/decoder.
+        codepage = 936
         expected = str(self.project / "中文目录")
-        result = self.command("-c", f"import os; os.write(1, {expected!r}.encode('cp{codepage}'))")
+        with patch.object(ctypes.windll.kernel32, "GetOEMCP", return_value=codepage):
+            result = self.command("-c", f"import os; os.write(1, {expected!r}.encode('cp{codepage}'))")
         self.assertTrue(result.success, result.content)
         self.assertEqual(json.loads(result.content)["output"], expected)
 

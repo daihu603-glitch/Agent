@@ -40,7 +40,7 @@ class MCPStdioTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="mcp-stdio-")
         self.addCleanup(self.temporary.cleanup)
-        self.base = Path(self.temporary.name)
+        self.base = Path(self.temporary.name).resolve()
         self.project = self.base / "project"
         self.project.mkdir()
         self.data = self.base / "data"

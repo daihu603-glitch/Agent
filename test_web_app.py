@@ -172,6 +172,7 @@ class WebAppTests(unittest.TestCase):
         inspect.assert_called_once_with("source")
         self.assertTrue(result.outcome.success, result)
         data = json.loads(result)
+        self.assertIn("root", data, result)
         self.assertEqual(data["root"], "source")
         self.assertEqual(data["manifests"][0]["path"], "package.json")
         self.assertEqual(data["scripts"]["package.json"], manifest["scripts"])

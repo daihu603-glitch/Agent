@@ -168,7 +168,7 @@ class SerialTeamTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="team-offline-")
         self.addCleanup(temporary.cleanup)
-        self.workspace = Path(temporary.name)
+        self.workspace = Path(temporary.name).resolve()
         self.registry = configured_registry()
         env = {f"TEAM_KEY_{index}": f"offline-credential-{index}" for index in range(1, 6)}
         self.env_patch = patch.dict(os.environ, env, clear=True)

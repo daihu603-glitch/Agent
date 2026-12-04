@@ -1,0 +1,103 @@
+name: 设备 + Android APP + AI 智能体端到端交付
+vars:
+  spec_path: ""
+  firmware_dir: ""
+  android_dir: ""
+  backend_dir: ""
+  agent_design: agent_design.yaml
+  eval_dataset: agent_eval.yaml
+  build_method: auto
+  gradle_task: assembleDebug
+  build_script: build.ps1
+  android_serial: ""
+  version: 0.1.0
+
+steps:
+  - id: baseline
+    title: 三端需求与真实环境基线
+    task: |
+      用 validate_requirements 校验统一需求 {{vars.spec_path}}。
+      检查固件 {{vars.firmware_dir}}、APP {{vars.android_dir}}、AI 后端 {{vars.backend_dir}}；用 android_environment_check 和 validate_agent_design 验证可用前提。
+      识别固件平台后调用对应环境工具，读取 SDK、硬件、协议、APP 和后端现状；缺少任何一端均记录阻塞，不以单端成功代替系统成功。
+
+  - id: design
+    title: 端到端协议、信任边界与降级设计
+    task: |
+      基线：{{steps.baseline}}
+      统一设备ID、用户/会话、协议版本、消息schema、命令ID、幂等、超时、错误码、OTA和日志追踪ID。
+      AI 只能提出结构化候选命令；后端鉴权/schema/限幅/用户确认后，APP 或设备网关才能下发，固件必须独立执行安全限位。
+      设计断网、模型不可用、蓝牙断开、后端重启和重复命令下的安全降级；更新每条需求 design/tests 并保存接口契约。
+
+  - id: implement
+    title: 三端实现与契约测试
+    task: |
+      设计：{{steps.design}}
+      按现有风格实现固件、APP 与后端需求，保持同一协议和错误码；加入正常、边界、非法输入、重放、重复、乱序和版本不兼容测试。
+      用 agent_tool_audit 审计工具权限，用 check_ai_backend_security 扫描后端和 APP；更新 code/tests 追踪，不生成未要求的设备控制能力。
+
+  - id: build
+    title: 三端构建与版本绑定
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      根据固件实际平台调用对应构建工具，保留 ELF/map/symbols；用 build_android_app 构建 APP 并 verify_android_artifact；执行后端真实构建和单元测试。
+      用 record_build_environment 记录三端源码修订、SDK和版本。任何一端失败均为系统构建未完成，不选择旧产物继续验收。
+
+  - id: evaluation
+    title: AI 受限评测与安全复核（API 调用确认）
+    confirm: true
+    task: |
+      构建：{{steps.build}}
+      用 validate_agent_design 校验 {{vars.agent_design}}，再运行 run_agent_eval({{vars.eval_dataset}})。
+      评测禁止硬件、SSH、烧录、部署工具；另以模拟/只读接口验证提示注入、越权和无效命令被拒绝，绝不借评测触发真实执行器。
+
+  - id: firmware_deploy
+    title: 固件烧录与设备版本确认（确认）
+    confirm: true
+    task: |
+      构建：{{steps.build}}
+      仅对已连接且已识别平台的目标设备烧录本次固件，核对版本 {{vars.version}}、协议版本和设备身份。
+      不自动执行 eFuse、恢复出厂、系统清除或未确认的 RK3588 整包写入；保存原始日志。
+
+  - id: app_deploy
+    title: APP 安装与后端部署（确认）
+    confirm: true
+    task: |
+      固件：{{steps.firmware_deploy}}
+      用 adb_devices 和 adb_install_apk 将本次 APK 安装到 serial={{vars.android_serial}} 或唯一授权设备。
+      按项目方式部署本次后端并核验模型/提示词/工具版本、认证、配额和健康状态；不泄露密钥，不覆盖未备份生产数据。
+
+  - id: e2e_acceptance
+    title: 三端功能、安全与故障恢复验收
+    task: |
+      APP/后端部署：{{steps.app_deploy}}
+      执行真实链路：设备配网与绑定、APP 控制、AI 建议、必要人工确认、固件执行和状态回传，核对命令ID与三端追踪ID。
+      测试断网/断连、模型超时、后端不可用、无效或越权工具、重放/重复命令、权限拒绝、进程重启、固件复位和 OTA 回滚。
+      保存串口、logcat、后端与评测证据；仅对实际满足量化标准的逐项记录 pass，其余 fail/blocked/not_run。
+
+  - id: stress
+    title: 系统长稳与异常注入（确认）
+    confirm: true
+    task: |
+      端到端验收：{{steps.e2e_acceptance}}
+      按需求执行通信重连、重复请求、并发、长稳和资源泄漏测试，记录错误率、时延、内存、句柄、Token成本及恢复时间。
+      执行器、断电、写Flash和生产压力测试需另行明确安全范围；不能用 version 循环替代真实业务压力。
+
+  - id: trace
+    title: 端到端追踪与统一交付门禁
+    task: |
+      三端构建：{{steps.build}}
+      部署：{{steps.firmware_deploy}}
+      {{steps.app_deploy}}
+      验收：{{steps.e2e_acceptance}}
+      长稳：{{steps.stress}}
+      用 traceability_report 和 check_delivery_gate 检查统一需求、三端追踪和证据；任一端的 not_run/fail/blocked 都阻止正式交付。
+
+  - id: deliver
+    title: 三端正式交付包（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      只有 DELIVERY_PASS 才用 package_delivery 生成 {{vars.version}} 正式包并 verify_delivery_package。
+      包含匹配版本的固件/符号、APK/AAB、后端、协议契约、部署升级回滚手册、三端原始证据、AI评测、安全审计和需求追踪。
+      不包含签名私钥、API Key、.env、客户数据或模拟证据；交付清单明确三端兼容矩阵和已知限制。

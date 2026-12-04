@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "embedded_agent": {
+      "command": "/path/to/python",
+      "args": [
+        "/path/to/core/integrations/mcp/stdio_server.py",
+        "--project",
+        "/path/project"
+      ]
+    }
+  }
+}

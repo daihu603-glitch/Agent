@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --surface: var(--vscode-sideBar-background, #16191f);
+  --raised: var(--vscode-editor-background, #1e222a);
+  --border: var(--vscode-widget-border, #393f4b);
+  --muted: var(--vscode-descriptionForeground, #a1a9b6);
+  --accent: var(--vscode-focusBorder, #77aaff);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 14px; background: var(--surface); color: var(--vscode-foreground, #e7ebf2); font: var(--vscode-font-size, 13px)/1.6 var(--vscode-font-family, sans-serif); }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 16px; letter-spacing: .02em; }
+h2 { font-size: 15px; margin-bottom: 6px; font-weight: 600; }
+h3 { font-size: 13px; margin-bottom: 6px; font-weight: 600; }
+button, input, textarea, select { font: inherit; }
+button { border: 1px solid transparent; border-radius: 5px; background: var(--vscode-button-background, #386bbd); color: var(--vscode-button-foreground, #fff); padding: 7px 11px; cursor: pointer; line-height: 1.4; }
+button:hover { background: var(--vscode-button-hoverBackground, #467bcf); }
+button.secondary { background: var(--vscode-button-secondaryBackground, #303641); color: var(--vscode-button-secondaryForeground, #e7ebf2); border-color: var(--border); }
+button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground, #3b4350); }
+button.compact { padding: 4px 8px; font-size: 12px; }
+button:disabled, input:disabled, textarea:disabled, select:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, textarea, select { width: 100%; color: var(--vscode-input-foreground, #e7ebf2); background: var(--vscode-input-background, #242a34); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 5px; padding: 8px; min-width: 0; }
+input::placeholder, textarea::placeholder { color: var(--vscode-input-placeholderForeground, #8d97a8); }
+textarea { resize: vertical; line-height: 1.6; }
+label { display: block; font-weight: 500; margin: 9px 0 5px; }
+.header, .brand, .section-heading, .actions, .input-action { display: flex; align-items: center; gap: 8px; }
+.header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.brand { gap: 10px; }
+.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--accent); font-weight: 700; font-size: 18px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.brand p { font-size: 11px; }
+.connection { color: var(--muted); padding: 6px 0 10px; font-size: 12px; overflow-wrap: anywhere; }
+.connection.connected { color: var(--vscode-testing-iconPassed, #81c9a3); }
+.notice, .error { padding: 10px; margin: 9px 0; border-left: 2px solid var(--accent); border-radius: 3px; background: var(--raised); overflow-wrap: anywhere; white-space: pre-wrap; }
+.error { border-color: var(--vscode-errorForeground, #ef8a8a); color: var(--vscode-errorForeground, #ef8a8a); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; margin-bottom: 18px; }
+.tabs button { flex: 1; background: transparent; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; white-space: nowrap; padding: 8px 6px; min-width: 40px; }
+.tabs button[aria-selected="true"] { color: var(--vscode-foreground, #e7ebf2); border-bottom-color: var(--accent); }
+.panel { min-width: 0; }
+.section-heading { justify-content: space-between; flex-wrap: wrap; margin-bottom: 6px; }
+.messages { margin: 12px 0; max-height: 52vh; overflow-y: auto; }
+.message { border-left: 2px solid var(--border); padding: 9px 11px; margin: 10px 0; background: var(--raised); border-radius: 0 5px 5px 0; }
+.message.user { border-color: var(--accent); }
+.message-label { color: var(--muted); font-size: 11px; margin-bottom: 5px; }
+.message-content { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.composer { margin-bottom: 14px; }
+.composer .actions { flex-wrap: wrap; margin-top: 10px; }
+.composer p { margin-top: 5px; }
+.card { background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin: 10px 0; min-width: 0; }
+.card > button { margin-top: 8px; }
+.cards:empty::before { content: '暂无内容。连接后端后可查看。'; color: var(--muted); display: block; padding: 16px 0; }
+.cards .card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-label { display: flex; gap: 9px; align-items: flex-start; margin: 0; }
+.tool-label input { width: 15px; min-width: 15px; height: 15px; margin-top: 4px; }
+.tool-description { font-size: 12px; color: var(--muted); padding-left: 24px; margin-top: 4px; }
+summary { cursor: pointer; font-weight: 500; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; font: 12px/1.6 var(--vscode-editor-font-family, monospace); max-height: 400px; overflow: auto; }
+.logs { padding-left: 18px; max-height: 280px; overflow-y: auto; margin: 8px 0 0; font-size: 12px; }
+.logs li { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.log-time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.spacing { margin-top: 10px; }
+.input-action { align-items: stretch; }
+.input-action button { white-space: nowrap; }
+.environment { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; }
+.environment dt { color: var(--muted); }
+.environment dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+footer { color: var(--muted); font-size: 11px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 250px) { body { padding: 10px 8px; } .setup-grid { grid-template-columns: 1fr; } .input-action { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: no-preference) { button { transition: background-color 100ms ease; } }

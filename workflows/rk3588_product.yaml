@@ -1,0 +1,100 @@
+name: RK3588 SDK 客户产品全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  sdk_root: ""
+  board_config: ""
+  version: 0.1.0
+  build_script: ./build.sh
+  use_wsl: "false"
+  update_img: ""
+
+steps:
+  - id: baseline
+    title: RK3588 需求与 SDK 基线
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}。
+      用 rk3588_environment_check 检查 {{vars.sdk_root}}，读取 build.sh、BoardConfig、parameter、DTS、defconfig、rootfs 配置。
+      用 query_knowledge 查询 RK3588 产品开发知识。明确启动介质、分区、外设、多媒体/NPU 指标和恢复路径。
+
+  - id: design
+    title: 启动链、硬件与软件架构
+    task: |
+      基线：{{steps.baseline}}
+      输出 U-Boot/kernel/rootfs/应用修改清单、DTS/电源/时钟/pinctrl 设计、分区和升级回滚方案。
+      按需求设计 camera/MPP/RGA/NPU 验证方法（没有这些需求则不扩展）。
+      为每条需求 update_traceability(design/tests)，保存 design.md、porting_matrix.md 和 acceptance_plan.md。
+
+  - id: implement
+    title: 板级适配、驱动与应用实现
+    task: |
+      设计：{{steps.design}}
+      在 SDK {{vars.sdk_root}} 和客户项目 {{vars.project_dir}} 内实现需求，保持补丁可审查。
+      DTS 用 check_devicetree；驱动用 linux_driver_static_check；应用按 CMake 项目构建。
+      更新 code/tests 追踪，记录 Git diff/补丁和未验证硬件假设。
+
+  - id: kernel_build
+    title: U-Boot 与内核构建
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      先读 SDK build.sh 确认参数，再分别用 build_rk3588 构建 uboot、kernel，board_config={{vars.board_config}}。
+      失败按真实日志修复，不能混用其他 SDK 命令。归档 DTB/config/Image/modules 和构建环境。
+
+  - id: rootfs_build
+    title: Rootfs 与固件打包
+    retry: 2
+    task: |
+      内核构建：{{steps.kernel_build}}
+      用 build_rk3588 构建 rootfs、firmware、updateimg（或按 SDK 实际流程分步执行）。
+      用 verify_rk3588_images 检查 {{vars.update_img}} 或 SDK rockdev/output，记录镜像 SHA256 和分区基线。
+
+  - id: flash
+    title: 整包烧录与启动验证（高风险确认）
+    confirm: true
+    task: |
+      固件：{{steps.rootfs_build}}
+      确认客户数据已备份、设备处于正确 Loader/MaskROM，才可用 flash_rk3588 烧录 update.img={{vars.update_img}}。
+      启动后用 device_health 和只读 device_run 核对 model/compatible/cmdline/kernel/分区。
+      启动失败保存串口日志，先恢复可启动镜像，不反复烧写。
+
+  - id: peripheral_acceptance
+    title: 外设、驱动与应用验收
+    task: |
+      启动：{{steps.flash}}
+      按移植矩阵逐项验证存储、网络、USB、显示、camera、音频和客户外设；仅测试需求涉及项。
+      加载驱动、运行应用、检查 probe/时钟/regulator/IOMMU/DMA 错误，device_capture_logs 保存证据。
+      每项真实结果调用 record_acceptance_result。
+
+  - id: multimedia_npu
+    title: 性能与媒体/NPU 专项验收
+    task: |
+      外设验收：{{steps.peripheral_acceptance}}
+      按需求运行 MPP/RGA 编解码、端到端延迟、NPU 模型精度和 FPS 测试；无此需求则明确 skipped 并引用基线。
+      同时记录频率、温度、内存、丢帧和 thermal throttling，不能用瞬时峰值代替持续性能。
+
+  - id: stress
+    title: 长稳、重启与升级恢复（确认）
+    confirm: true
+    task: |
+      功能与性能：{{steps.multimedia_npu}}
+      执行需求规定的长稳、反复 reboot/断电、通信重连、存储压力和升级中断恢复。
+      检查 Kernel panic/Oops/watchdog/文件系统损坏/资源泄漏，保存原始日志并逐项记录 NFR。
+
+  - id: trace
+    title: 全链路追踪与交付门禁
+    task: |
+      构建：{{steps.rootfs_build}}
+      启动：{{steps.flash}}
+      外设：{{steps.peripheral_acceptance}}
+      性能：{{steps.multimedia_npu}}
+      长稳：{{steps.stress}}
+      生成 traceability_report 和 check_delivery_gate；任何未测外设、旧版本证据或内核异常均为阻塞项。
+
+  - id: deliver
+    title: RK3588 正式交付（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      PASS 后 package_delivery：update.img/分区镜像、SDK 补丁、defconfig/DTS、rootfs 包清单、应用/模型、烧录恢复和测试文档。
+      verify_delivery_package 校验；BLOCKED 则输出补救清单，不能声称最终交付完成。

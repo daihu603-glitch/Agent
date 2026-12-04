@@ -1,0 +1,68 @@
+name: Linux 应用客户交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+  toolchain_file: ""
+  use_wsl: "false"
+
+steps:
+  - id: baseline
+    title: 应用需求与运行环境
+    task: |
+      校验 {{vars.spec_path}}，读取 {{vars.project_dir}} 的 CMake/源码/配置。
+      用 query_knowledge 查询 linux_app，明确 CPU/libc/sysroot、服务模型、协议、存储和验收指标。
+      用 device_health 检查目标机（若已配置）。列出缺失输入。
+
+  - id: design
+    title: 架构、接口与可靠性设计
+    task: |
+      基线：{{steps.baseline}}
+      设计模块、线程/进程、IPC、队列背压、协议状态机、持久化原子性、日志、systemd、升级回滚和监控。
+      用 update_traceability 关联每条需求 design/tests，保存 design.md 和 acceptance_test_plan.md。
+
+  - id: implement
+    title: 编码与本地测试
+    task: |
+      设计：{{steps.design}}
+      实现客户需求，检查外部输入、超时重连、资源释放、磁盘满、配置错误和优雅退出。
+      编写可重复单元/集成测试并实际执行；更新 code/tests 追踪。
+
+  - id: build
+    title: 交叉构建与依赖记录
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      用 build_linux_app 编译 {{vars.project_dir}}，toolchain_file={{vars.toolchain_file}}，use_wsl={{vars.use_wsl}}。
+      失败修复重编。记录产物、动态依赖、Git/工具链；保留未 strip 符号文件。
+
+  - id: deploy
+    title: 部署与服务验证（确认）
+    confirm: true
+    task: |
+      构建：{{steps.build}}
+      上传应用与配置到目标机安全路径，安装/启动方式按项目文档执行；不自动清除数据或覆盖未备份配置。
+      验证进程、端口、日志、版本和重启恢复，保存证据。
+
+  - id: acceptance
+    title: 场景、异常与长稳验收
+    task: |
+      部署：{{steps.deploy}}
+      执行协议半包/超时/重连、无效输入、磁盘满、进程被杀、断电恢复、长稳和资源泄漏测试。
+      记录 RSS/FD/线程/CPU/时延/错误率；逐项 record_acceptance_result，失败不得跳过。
+
+  - id: trace
+    title: 交付门禁
+    task: |
+      构建：{{steps.build}}
+      部署：{{steps.deploy}}
+      验收：{{steps.acceptance}}
+      生成 traceability_report 和 check_delivery_gate，列明遗留缺陷和限制。
+
+  - id: deliver
+    title: 应用交付包（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      PASS 后打包应用、符号、配置、systemd、安装升级回滚说明、依赖许可证、测试报告；验证 ZIP。
+      BLOCKED 则不生成正式包。

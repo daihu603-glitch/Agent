@@ -1,0 +1,79 @@
+name: STM32 外设开发全流程
+vars:
+  project_dir: ""
+  requirement: "用 I2C1 驱动 PCA9685 控制舵机"
+  serial_port: ""
+  baudrate: "115200"
+
+steps:
+  - id: analyze
+    title: 需求分析 + 现有配置读取
+    task: |
+      你是嵌入式开发智能体。请完成以下分析：
+      1. 用 parse_ioc 读取 {{vars.project_dir}} 下的 .ioc 文件（如果路径是目录，找其中的 .ioc）
+      2. 分析需求「{{vars.requirement}}」需要哪些外设和引脚
+      3. 用 check_pin_conflict 检查是否与现有配置冲突
+      4. 用 query_knowledge 查阅相关外设文档
+      5. 输出：所需外设列表、推荐引脚分配、冲突警告、关键参数
+
+  - id: design
+    title: IO 配置方案（需确认）
+    confirm: true
+    task: |
+      基于上一步分析结果：
+      {{steps.analyze}}
+
+      给出具体的 CubeMX 配置建议：
+      - 每个引脚的编号、模式、上下拉、速度
+      - 外设参数（I2C 速率、UART 波特率等）
+      - 如果有冲突，给出替代方案
+      - 列出需要用户手动在 CubeMX 中修改的项目
+
+      输出格式清晰的配置表。
+
+  - id: codegen
+    title: 生成驱动代码
+    task: |
+      根据确认的配置方案：
+      {{steps.design}}
+
+      请生成代码：
+      1. 用 generate_hal_init 生成 GPIO 初始化代码
+      2. 如果涉及 I2C 设备，用 generate_i2c_driver 生成驱动框架
+      3. 用 generate_uart_cmd 生成串口命令解析（包含 version 和测试命令）
+      4. 根据外设 datasheet 知识，补充驱动中的具体寄存器操作
+      5. 用 write_file 将所有代码写入工作区
+
+      确保代码可编译，包含必要的 #include 和 extern 声明。
+
+  - id: build
+    title: 编译验证
+    retry: 3
+    task: |
+      用 build_project 编译项目 {{vars.project_dir}}。
+      如果编译报错：
+      1. 分析错误原因
+      2. 用 read_file 读取出错文件
+      3. 修复代码（用 write_file 写回）
+      4. 重新编译
+      最多重试 3 轮。输出最终编译结果和固件大小。
+
+  - id: flash
+    title: 烧录固件（需确认）
+    confirm: true
+    condition: "{{steps.build}} not_contains 编译失败"
+    task: |
+      编译结果：{{steps.build}}
+      找到编译产物（.hex 或 .bin），用 flash_firmware 烧录到目标板。
+      确认烧录成功。如果找不到烧录工具，给出安装指引。
+
+  - id: verify
+    title: 串口验证
+    condition: "{{steps.flash}} not_contains 错误"
+    task: |
+      烧录结果：{{steps.flash}}
+      现在进行串口验证：
+      1. 用 serial_send_read 发送 "version" 确认板子在线
+      2. 根据需求「{{vars.requirement}}」发送功能测试命令
+      3. 用 serial_read 观察输出是否正常
+      4. 输出测试报告：通过/失败 + 原始日志

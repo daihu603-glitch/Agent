@@ -1,0 +1,24 @@
+# 本机配置、凭据、运行数据与生成文件
+/config.yaml
+/config.yml
+/.env*
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+/workspace/
+/dist/
+/claude-memory-*/
+/imports/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+/.vscode/
+/.agent_state/
+/.agent_evolution/
+*.log
+# 本机使用配置；保留可分发示例
+/upgrade.local.yaml

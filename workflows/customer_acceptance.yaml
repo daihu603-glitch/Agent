@@ -1,0 +1,38 @@
+name: 客户验收与正式交付
+vars:
+  spec_path: ""
+  version: ""
+  artifact_paths: ""
+  release_notes: ""
+
+steps:
+  - id: evidence_review
+    title: 验收证据独立复核
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}。
+      逐条检查 trace 和 acceptance_results：证据是否对应本次软硬件版本、测试步骤是否完整、原始日志是否存在。
+      用 query_knowledge 查询 customer_delivery 规则。
+      不得仅凭文字总结把 not_run/fail/blocked 改为 pass；发现证据不匹配就记录 blocked 并说明需要重测内容。
+
+  - id: gate
+    title: 生成追踪报告与交付门禁
+    task: |
+      复核：{{steps.evidence_review}}
+      用 traceability_report 生成报告，用 check_delivery_gate 检查 {{vars.spec_path}}。
+      输出 DELIVERY_PASS 或 DELIVERY_BLOCKED 以及所有阻塞项。
+
+  - id: package
+    title: 正式交付包生成（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.gate}}
+      仅 DELIVERY_PASS 时调用 package_delivery：
+      spec={{vars.spec_path}}，version={{vars.version}}，artifacts={{vars.artifact_paths}}，release_notes={{vars.release_notes}}。
+      不允许 allow_incomplete。包含需求基线、验收结果、构建环境、接口/部署/恢复说明。
+
+  - id: verify
+    title: 独立校验交付包
+    task: |
+      打包：{{steps.package}}
+      找到实际生成的 ZIP，用 verify_delivery_package 校验 manifest、门禁和逐文件 SHA256。
+      只有校验通过才能报告“交付包已具备客户交付条件”；客户现场最终验收仍需客户执行/签字，不能由智能体代签。

@@ -1,0 +1,59 @@
+{
+  "name": "agent-workbench",
+  "displayName": "Agent 工作台",
+  "description": "通过本机 Python 桥接在 VSCode 中使用 Agent、工具、技能与会话。",
+  "version": "0.4.0",
+  "publisher": "agent-local",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["AI", "Other"],
+  "main": "./src/extension.js",
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onView:agentWorkbench.sidebar"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "仅可查看界面；启动后端、执行任务与打开项目文件需要信任工作区。",
+      "restrictedConfigurations": ["agentWorkbench.corePath", "agentWorkbench.pythonPath"]
+    },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "agentWorkbench.upgrade", "title": "Agent: 自动升级（分支修复与草稿 PR）" },
+      { "command": "agentWorkbench.open", "title": "Agent: 打开工作台" },
+      { "command": "agentWorkbench.chooseCore", "title": "Agent: 选择核心目录" },
+      { "command": "agentWorkbench.choosePython", "title": "Agent: 设置 Python 解释器" },
+      { "command": "agentWorkbench.environment", "title": "Agent: 检查环境" },
+      { "command": "agentWorkbench.openImports", "title": "Agent: 打开导入目录" },
+      { "command": "agentWorkbench.restart", "title": "Agent: 重启后端" },
+      { "command": "agentWorkbench.chooseProject", "title": "Agent: 选择项目文件夹" },
+      { "command": "agentWorkbench.memory", "title": "Agent: 审核项目记忆" },
+      { "command": "agentWorkbench.selfCheck", "title": "Agent: 连接自检（不调用模型）" }
+    ],
+    "viewsContainers": {
+      "activitybar": [{ "id": "agentWorkbench", "title": "Agent 工作台", "icon": "media/agent.svg" }]
+    },
+    "views": {
+      "agentWorkbench": [{ "id": "agentWorkbench.sidebar", "name": "Agent 工作台", "type": "webview" }]
+    },
+    "configuration": {
+      "title": "Agent 工作台",
+      "properties": {
+        "agentWorkbench.corePath": {
+          "type": "string", "default": "", "scope": "machine", "restricted": true,
+          "description": "核心绝对目录，须包含 ide_bridge.py 或 core/ide_bridge.py。留空时查找扩展 runtime/ 与扩展目录 ../../。"
+        },
+        "agentWorkbench.pythonPath": {
+          "type": "string", "default": "python", "scope": "machine", "restricted": true,
+          "description": "Python 可执行文件绝对路径或 PATH 中的命令名，不含命令行参数。模型密钥仅继承自环境变量。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "node --check src/extension.js && node --check src/protocol-client.js && node --check src/backend.js && node --check src/native-actions.js && node --check src/sidebar.js && node --check src/webview-html.js && node --check media/sidebar.js && node --check test/protocol-client.test.js && node --check test/native-actions.test.js && node --check test/fixtures/bridge.cjs",
+    "test": "node --test test/*.test.js"
+  },
+  "files": ["src/**", "media/**", "runtime/**", "package.json"],
+  "license": "UNLICENSED"
+}

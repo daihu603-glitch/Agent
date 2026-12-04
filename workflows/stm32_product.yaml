@@ -1,0 +1,87 @@
+name: STM32 客户产品全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+  serial_port: ""
+  stress_command: version
+  stress_expect: OK
+  stress_cycles: "100"
+
+steps:
+  - id: baseline
+    title: 需求与硬件基线审查
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}，用 stm32_environment_check 检查 {{vars.project_dir}}。
+      读取 .ioc、原理图说明、链接脚本、现有代码。用 query_knowledge 查询 STM32 产品开发知识。
+      输出需求-硬件-外设映射和待确认项；不得把未连接设备描述为已验证。
+
+  - id: design
+    title: 架构与可测试性设计
+    task: |
+      基线：{{steps.baseline}}
+      完成模块、引脚/时钟/DMA/中断/RTOS、协议、错误处理、版本号、日志和测试接口设计。
+      用 update_traceability 为 {{vars.spec_path}} 的每条需求写 design，已有代码则同时关联 code/tests。
+      用 write_file 保存 design.md 和 hil_test_plan.md。
+
+  - id: implement
+    title: 编码与静态审查
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.project_dir}} 中实现客户需求，保持 HAL/项目风格，不生成与需求无关功能。
+      检查引脚冲突、外设句柄、超时、ISR 上下文、DMA 缓冲、错误返回和版本命令。
+      用 update_traceability 更新每条需求的 code/tests；列出实际修改文件，不声称尚未编译成功。
+
+  - id: build
+    title: 构建与容量检查
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      用 build_project 编译 {{vars.project_dir}}；失败则定位、最小修复并重新编译。
+      找到 ELF，用 stm32_firmware_size 分析容量。
+      用 record_build_environment 保存 SDK/工具链/Git 信息，列出 ELF/HEX/BIN/map 路径。
+
+  - id: flash
+    title: 烧录与运行版本绑定（确认）
+    confirm: true
+    task: |
+      构建结果：{{steps.build}}
+      仅在实际连接目标板时，用 flash_firmware 烧录本次产物。
+      用 compare_firmware_version 核验版本 {{vars.version}}，串口 {{vars.serial_port}}。
+      失败则记录 fail/blocked，不使用旧日志冒充本次结果。
+
+  - id: acceptance
+    title: 功能与异常 HIL 验收
+    task: |
+      烧录/版本结果：{{steps.flash}}
+      根据需求规格逐条执行串口/硬件测试：正常、边界、非法输入、断线重连、复位恢复。
+      保存原始日志；有故障用 analyze_embedded_log/stm32_fault_snapshot/symbolize_addresses 定位并修复回归。
+      仅对真实通过项调用 record_acceptance_result(status=pass,evidence=日志)，其余 fail/blocked/not_run。
+
+  - id: stress
+    title: 稳定性与故障恢复测试（确认）
+    confirm: true
+    task: |
+      功能验收：{{steps.acceptance}}
+      按需求定义运行 run_stress_test：命令 {{vars.stress_command}}，期望 {{vars.stress_expect}}，循环 {{vars.stress_cycles}}。
+      如需看门狗/掉电/执行器测试，先明确安全措施和恢复方法；不能仅以 version 循环替代其他未测需求。
+      记录全部 NFR 结果和证据，失败项必须进入缺陷列表。
+
+  - id: trace
+    title: 追踪审查与交付门禁
+    task: |
+      构建：{{steps.build}}
+      烧录：{{steps.flash}}
+      验收：{{steps.acceptance}}
+      长稳：{{steps.stress}}
+      确认每条需求 trace.design/code/tests 完整，用 traceability_report 和 check_delivery_gate 检查。
+      输出未通过项和补救计划，不得绕过门禁。
+
+  - id: deliver
+    title: 正式交付包（确认）
+    confirm: true
+    task: |
+      门禁结果：{{steps.trace}}
+      只有 DELIVERY_PASS 才用 package_delivery 生成 {{vars.version}} 正式包。
+      产物包括固件、ELF/map、源码或补丁、构建烧录说明、接口文档、测试报告与需求追踪报告。
+      用 verify_delivery_package 独立校验。否则输出 DELIVERY_BLOCKED，不创建“正式交付”结论。

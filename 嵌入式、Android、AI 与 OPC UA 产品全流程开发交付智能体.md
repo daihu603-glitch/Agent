@@ -44,6 +44,32 @@ python workflow.py workflows/requirements_intake.yaml \
   --var raw_requirements="18 路舵机控制，24 小时连续运行……"
 ```
 
+## Skills、记忆与全栈开发（2026-11-20）
+
+```powershell
+# 本地技能检索，无模型调用；也可搜索后端、嵌入式、记忆与长对话
+python manage.py skills "前端 React Vue" --limit 8
+
+# 启动可恢复对话；先设置有效模型 Key，源码路径换成实际目录
+python agent.py --project my-web --project-root source=D:/Projects/my-web --session dev
+python agent.py --project my-web --project-root source=D:/Projects/my-web --resume-session dev
+python manage.py sessions --project my-web
+
+# 经验先审核，模型不能自动批准；离线黄金评测不调用真实模型
+python manage.py memory pending --project my-web
+python manage.py memory approve <memory_id> --project my-web
+python manage.py evolve check --project my-web
+python manage.py evolve review --project my-web
+
+# 新增前后端项目模板
+python manage.py init my-web --platform web_app
+python product.py doctor workspace/my-web/project.yaml
+```
+
+本轮识别本机 220 项 Skills 指令，按任务检索后读取单项正文和参考资源，未复制或执行第三方插件代码。Qoder 的 MCP、浏览器、Canvas、图像、企微和云 Agent 工具仍需独立适配；读取对应 Skill 不表示服务已连接。异常技能元数据单独报告，不阻断其他技能。
+
+会话与记忆按项目隔离，长对话按字符预算生成工具调用配对完整的请求视图，脱敏原始历史可检索。改进闭环为失败记录→经验候选→人工审核→批准记忆→离线评测对比；不训练模型或自动修改安全规则。新增开发命令实际执行 Python/Node/npm 等本地构建测试，须逐次宿主确认，默认离线依赖模式，**不是沙箱**。完整用法、8 MiB 会话上限和未验证边界见 [项目说明.md](项目说明.md) §5.6–5.7。
+
 ## 改进后的推荐入口
 
 在 `D:\Agent` 的 PowerShell 中执行：
@@ -63,7 +89,7 @@ python manage.py smoke
 python manage.py status workspace/my_opcua/project.yaml --html
 ```
 
-`init` 支持全部九个平台，每个平台使用独立需求模板，避免把舵机需求复制进 OPC UA。模板指标只是起点，需修改并评审；正式交付要求显式把新模板的 `baseline_status` 设为 `approved`。OPC UA 若确实桥接串口、执行器或 MCU，需在需求文件的 `project.interfaces` 中声明 `serial`、`actuator`、`mcu` 中实际需要的项。
+`init` 支持全部十个平台（新增 `web_app` 前后端应用），每个平台使用独立需求模板，避免把舵机需求复制进 OPC UA。模板指标只是起点，需修改并评审；正式交付要求显式把新模板的 `baseline_status` 设为 `approved`。OPC UA 若确实桥接串口、执行器或 MCU，需在需求文件的 `project.interfaces` 中声明 `serial`、`actuator`、`mcu` 中实际需要的项。
 
 `smoke` 的成功条件包括真实工具调用与回传结果校验，随后执行带工具白名单和调用证据的工作流。没有 Key 时只生成 `BLOCKED` 报告，不调用模型；模拟模型测试不能代替真实模型验证。报告位于 `workspace/model_smoke/`。
 
@@ -184,7 +210,7 @@ python product.py doctor path/to/opcua-project.yaml
 
 ## 正式交付门禁
 
-2026-11-10 的九项加固、兼容变化和验证结果见 [NINE_FIXES_2026-11-10.md](NINE_FIXES_2026-11-10.md)。危险工具现在由执行层逐次确认；串口需明确选择，ST-Link 烧录需配置 `probe_serial`；旧日志型 pass 和旧 schema v1 ZIP 需重新生成。
+2026-11-10 的九项加固、兼容变化和验证结果见 [九项修复与实际运行边界.md](九项修复与实际运行边界.md)。危险工具现在由执行层逐次确认；串口需明确选择，ST-Link 烧录需配置 `probe_serial`；旧日志型 pass 和旧 schema v1 ZIP 需重新生成。
 
 正式包必须同时满足：
 

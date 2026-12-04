@@ -1,0 +1,55 @@
+name: ESP32 开发流程
+vars:
+  project_dir: ""
+  requirement: ""
+  serial_port: ""
+  target: "esp32s3"
+
+steps:
+  - id: analyze
+    title: 需求分析
+    task: |
+      需求：{{vars.requirement}}
+      项目目录：{{vars.project_dir}}
+      目标芯片：{{vars.target}}
+
+      1. 用 list_files 查看项目结构
+      2. 用 read_file 读取 main 组件和 CMakeLists.txt
+      3. 用 query_knowledge 查阅 ESP32-S3 文档
+      4. 分析需要哪些 ESP-IDF 组件和 GPIO
+      输出：实现方案和所需配置。
+
+  - id: codegen
+    title: 编写/修改代码
+    task: |
+      方案：{{steps.analyze}}
+      需求：{{vars.requirement}}
+
+      根据方案编写或修改代码：
+      1. 用 read_file 读取现有代码
+      2. 修改/新增功能代码
+      3. 用 write_file 写回项目目录
+      4. 确保 CMakeLists.txt 包含新组件依赖
+
+  - id: build
+    title: 编译
+    retry: 3
+    task: |
+      用 build_esp32 编译 {{vars.project_dir}}，target={{vars.target}}。
+      如果失败，分析错误、修复代码、重新编译。
+
+  - id: flash
+    title: 烧录（需确认）
+    confirm: true
+    condition: "{{steps.build}} not_contains 编译失败"
+    task: |
+      编译结果：{{steps.build}}
+      用 flash_esp32 烧录到 {{vars.serial_port}}。
+
+  - id: monitor
+    title: 串口验证
+    condition: "{{steps.flash}} not_contains 错误"
+    task: |
+      用 serial_read 读取 ESP32 启动日志（port={{vars.serial_port}}, timeout=5）。
+      检查是否正常启动、WiFi 是否连接、功能是否运行。
+      输出验证结果。

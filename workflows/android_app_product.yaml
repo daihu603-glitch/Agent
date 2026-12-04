@@ -1,0 +1,86 @@
+name: Android APP 客户产品全流程交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+  build_method: auto
+  gradle_task: assembleDebug
+  build_script: build.ps1
+  android_serial: ""
+
+steps:
+  - id: baseline
+    title: APP 需求、环境与现有工程审查
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}，用 android_environment_check 检查 {{vars.project_dir}}。
+      读取 Manifest、Gradle/build.ps1、源码、协议与现有测试，用 query_knowledge 查询 android_app。
+      明确 Android 版本、BLE/Wi-Fi 配网/TCP/MQTT、设备管理、日志、OTA、离线能力和验收指标；列出权限与待确认项。
+      不将已存在 APK 或历史测试日志当成本次构建与验收结果。
+
+  - id: design
+    title: APP 架构、设备协议与安全设计
+    task: |
+      基线：{{steps.baseline}}
+      设计 UI/领域/数据层、协议状态机、超时重连、缓存与数据迁移、权限申请、后台限制、日志脱敏、崩溃恢复和 OTA 版本/签名/回滚。
+      AI 功能必须由后端持有模型密钥，APK 不保存任何模型 API Key 等长期秘密；硬件控制保留用户确认和固件安全限位。
+      用 update_traceability 为每条需求关联 design/tests，保存 app_design.md、protocol_contract.md 和 app_test_plan.md。
+
+  - id: implement
+    title: APP 编码与静态安全检查
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.project_dir}} 按现有工程风格实现需求，不引入无关功能。
+      检查 Android 12+ BLE 权限、位置权限边界、后台服务、文件共享、网络安全、WebView、证书校验、并发与资源释放。
+      用 check_ai_backend_security 对源码执行静态规则扫描；高危命中必须修复或记录真实阻塞，更新 code/tests 追踪。
+
+  - id: build
+    title: 构建、签名与产物验证
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      用 build_android_app 构建 {{vars.project_dir}}，method={{vars.build_method}}，task={{vars.gradle_task}}，build_script={{vars.build_script}}。
+      失败则读取错误、最小修复并重新构建。只接受本次新生成产物，用 verify_android_artifact 校验签名、Manifest、包版本和 SHA256。
+      用 record_build_environment 记录 SDK/JDK/Build Tools/Git；测试签名不能描述为生产发布签名。
+
+  - id: local_test
+    title: Lint、单元测试与发布前审查
+    task: |
+      构建：{{steps.build}}
+      Gradle 工程实际运行 android_lint 和 android_unit_test，保存报告并修复失败。
+      自定义构建若没有对应入口，明确记录 not_run/blocked，不得把 assemble 成功当作 Lint、单测或仪器测试通过。
+      复核权限最小化、隐私政策、Release 混淆/符号、网络与密钥边界。
+
+  - id: install
+    title: 真机安装与运行版本绑定（确认）
+    confirm: true
+    task: |
+      构建和本地测试：{{steps.build}}
+      {{steps.local_test}}
+      用 adb_devices 确认唯一目标或指定 serial={{vars.android_serial}}，再用 adb_install_apk 安装本次验证过的 APK。
+      不默认授予全部运行时权限。核对 APP versionName/versionCode 与 {{vars.version}}；安装失败记录 fail/blocked。
+
+  - id: acceptance
+    title: 设备互联、异常与恢复验收
+    task: |
+      安装：{{steps.install}}
+      按需求执行真实 APP/固件联调：BLE 扫描连接、配网、TCP/MQTT 重连、重复/乱序/超时消息、权限拒绝、后台切换、杀进程、断网和服务不可用。
+      OTA 必须验证版本绑定、签名校验、中断恢复和回滚；涉及执行器时先确认安全条件。
+      有仪器测试时用 android_instrumented_test 在 serial={{vars.android_serial}} 上执行；没有测试或设备则记录 not_run/blocked。
+      用 adb_capture_logs 保存本次日志，仅对真实通过项 record_acceptance_result(status=pass)。
+
+  - id: trace
+    title: 需求追踪与 APP 交付门禁
+    task: |
+      构建：{{steps.build}}
+      本地测试：{{steps.local_test}}
+      真机验收：{{steps.acceptance}}
+      用 traceability_report 和 check_delivery_gate 检查每条需求 design/code/tests、验收状态和证据文件；列出未测设备与系统版本。
+
+  - id: deliver
+    title: APK/AAB 正式交付（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      只有 DELIVERY_PASS 才用 package_delivery 生成 {{vars.version}} 正式包，并用 verify_delivery_package 独立验证。
+      包含已验证 APK/AAB、SHA256、源码或补丁、构建/签名说明、协议、隐私与权限说明、测试报告、回滚说明和需求追踪。
+      严禁打入 keystore、签名密码、local.properties、模型密钥或客户隐私数据；BLOCKED 时不生成正式包。

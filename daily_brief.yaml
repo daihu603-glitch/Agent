@@ -1,0 +1,26 @@
+name: 主题速览（抓取 -> 整理 -> 落盘）
+vars:
+  topic: STM32 DMA
+  url: https://example.com
+
+steps:
+  - id: fetch
+    title: 抓取资料
+    task: |
+      用 http_get 抓取 {{vars.url}} 的内容，提取与「{{vars.topic}}」相关的要点，
+      输出 5 条以内的要点列表（若页面无关，就如实说明并给出你已知的要点）。
+
+  - id: outline
+    title: 整理成学习提纲
+    task: |
+      基于下面的要点，整理成一份带小标题的学习提纲，并用 write_file
+      保存为 notes/{{vars.topic}}.md。
+
+      要点：
+      {{steps.fetch}}
+
+  - id: summary
+    title: 校对并汇报
+    task: |
+      用 read_file 读取 notes/{{vars.topic}}.md，检查是否有明显错误或遗漏，
+      最后用三句话汇报这份提纲的内容和你做的修正。

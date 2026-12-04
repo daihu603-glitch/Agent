@@ -1,0 +1,77 @@
+name: OPC UA 工业互联产品交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  version: 0.1.0
+
+steps:
+  - id: baseline
+    title: 需求、节点模型与运行环境基线
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}，读取 {{vars.project_dir}} 的实际源码、依赖、配置和测试。
+      用 query_knowledge 查询 opc_ua，用 opcua_environment_check 检查协议栈、演示 endpoint、远程白名单、证书和写节点配置。
+      明确服务器/客户端角色、命名空间、NodeId、数据类型、采样与发布周期、实时性、断线恢复、访问控制和验收指标；列出缺失输入。
+
+  - id: design
+    title: 地址空间、通信与安全设计
+    task: |
+      基线：{{steps.baseline}}
+      设计信息模型和节点映射、会话/订阅状态机、超时重连、队列背压、时间戳与质量位、持久化、日志脱敏、监控和优雅退出。
+      远程连接使用证书 SignAndEncrypt、环境变量凭据和最小权限；写操作限定测试节点白名单并保留人工确认。
+      为每条需求用 update_traceability 关联 design/tests，保存节点映射、威胁边界和验收计划。
+
+  - id: implement
+    title: OPC UA 功能实现与自动化测试
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.project_dir}} 实现客户需求，覆盖浏览、读写、订阅、会话恢复、无效 NodeId、类型不匹配、权限拒绝和资源释放。
+      编写可重复的单元与协议集成测试并实际执行，更新 code/tests 追踪；失败不得跳过或改写为通过。
+
+  - id: simulation
+    title: 本地环回协议仿真
+    task: |
+      实现：{{steps.implement}}
+      用 opcua_run_demo 实际验证本地浏览、读取、白名单写入回读和订阅，保存证据。
+      另测未确认写入、白名单外写入和未授权 endpoint 均被拒绝；本地匿名仿真只证明协议栈与工具链，不代表真实 PLC 或客户验收。
+
+  - id: device_readonly
+    title: 真实端点只读联调（确认）
+    confirm: true
+    task: |
+      仿真：{{steps.simulation}}
+      仅连接 config.yaml 中 opcua.allowed_endpoints 明确授权的端点，使用证书 SignAndEncrypt 和环境变量凭据。
+      执行浏览、读取和订阅，核对节点、类型、值、时间戳、质量位、采样周期及断线恢复并保存证据；本步骤不写入设备。
+
+  - id: device_write
+    title: 受控写入与回读（确认）
+    confirm: true
+    task: |
+      只读联调：{{steps.device_readonly}}
+      仅在客户需求包含写测试且现场批准时，对 opcua.writable_nodes 中的安全测试节点执行 confirmed=true 写入和回读。
+      禁止写未知节点或直接驱动危险执行器；按批准方案恢复原设定并保存前后值。无写需求时明确记录不适用，不伪造写测试证据。
+
+  - id: acceptance
+    title: 异常、安全与长稳验收
+    task: |
+      只读：{{steps.device_readonly}}
+      写入：{{steps.device_write}}
+      按需求执行证书/认证失败、访问拒绝、节点消失、类型错误、订阅中断、网络重连、服务端重启、长稳和资源泄漏测试。
+      记录会话恢复时间、订阅丢失/重复、采样时延、CPU/RSS/FD/线程和错误率；仅对真实通过项 record_acceptance_result(status=pass,evidence=报告路径)。
+
+  - id: trace
+    title: 需求追踪与 OPC UA 交付门禁
+    task: |
+      仿真：{{steps.simulation}}
+      设备：{{steps.device_readonly}}
+      写入：{{steps.device_write}}
+      验收：{{steps.acceptance}}
+      用 traceability_report 和 check_delivery_gate 审查全部需求与证据，列明未覆盖设备、证书信任配置、遗留缺陷和限制。
+
+  - id: deliver
+    title: OPC UA 产品正式交付（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      只有 DELIVERY_PASS 才生成 {{vars.version}} 正式包并用 verify_delivery_package 校验。
+      包含源码/产物、节点映射、默认配置、证书部署与轮换说明、依赖许可证、测试报告、安装升级回滚和监控手册。
+      不包含 .env、密码、私钥、客户过程数据或本地匿名演示伪证据；BLOCKED 时不生成正式包。

@@ -1,0 +1,48 @@
+schema_version: 1
+project:
+  name: demo-controller
+  customer: 示例客户
+  platform: stm32
+  requirement_baseline: 0.1.0
+requirements:
+  - id: FR-001
+    title: 设备版本查询
+    source: 客户原始需求第 1 条
+    priority: must
+    acceptance: 通过 115200 8N1 串口发送 version，1 秒内返回包含 0.1.0 和 Git SHA 的一行响应，连续 100 次无错误
+    method: hil_test
+    trace:
+      design: []
+      code: []
+      tests: []
+  - id: FR-002
+    title: 舵机角度控制
+    source: 客户原始需求第 2 条
+    priority: must
+    acceptance: 在 6V 供电和空载条件下，命令舵机到 10/90/170 度，实测角度误差不超过 2 度，命令响应不超过 100ms
+    method: hil_test
+    trace:
+      design: []
+      code: []
+      tests: []
+  - id: NFR-001
+    title: 连续运行稳定性
+    source: 客户原始需求第 5 条
+    priority: must
+    acceptance: 25±5°C、额定负载下连续运行 24 小时，无 HardFault、看门狗复位、死锁和内存泄漏，通信错误率不超过 0.1%
+    method: stress_test
+    trace:
+      design: []
+      code: []
+      tests: []
+  - id: SAFE-001
+    title: 通信中断恢复
+    source: 客户评审记录
+    priority: must
+    acceptance: 运行中断开通信 10 秒后恢复，设备在 5 秒内重新响应命令，无不可控执行器动作，连续测试 100 次全部通过
+    method: stress_test
+    trace:
+      design: []
+      code: []
+      tests: []
+change_requests: []

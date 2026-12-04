@@ -1,0 +1,40 @@
+# 项目档案示例。复制到 workspace/<project>/project.yaml 后按客户项目修改。
+project:
+  name: customer-controller
+  version: 0.1.0
+  customer: ""
+  platform: stm32        # stm32 | linux_driver | linux_app | esp32 | rk3588 | android_app | ai_agent_app | device_app_ai | opc_ua
+  requirement_spec: requirements.yaml
+  source_dir: ""
+  output_dir: delivery
+
+hardware:
+  board: ""
+  chip: ""
+  serial_port: ""
+  baudrate: 115200
+  host: ""
+  user: root
+  android_serial: ""      # adb devices 中的序列号；多设备时必填
+
+build:
+  method: ""             # make | cubeide | cmake | idf | rockchip；Android 可用 auto | gradle | custom
+  configuration: release
+  jobs: 4
+  gradle_task: assembleDebug
+
+ai:
+  design: agent_design.yaml
+  eval_dataset: agent_eval.yaml
+  backend_dir: ""
+
+components:               # device_app_ai 项目的组件目录；单平台可留空
+  firmware_dir: ""
+  android_dir: ""
+  backend_dir: ""
+
+acceptance:
+  long_run_hours: 24
+  power_cycles: 100
+  reconnect_cycles: 100
+  allowed_blockers: 0

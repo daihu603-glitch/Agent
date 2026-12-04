@@ -1,0 +1,42 @@
+name: 回归测试
+vars:
+  project_dir: ""
+  serial_port: ""
+  test_commands: '[{"cmd":"version","expect":"OK"},{"cmd":"status","expect":"OK"}]'
+
+steps:
+  - id: build
+    title: 编译最新固件
+    retry: 2
+    task: |
+      用 build_project 编译 {{vars.project_dir}}。
+      如果失败，分析错误并修复后重试。
+      输出编译结果。
+
+  - id: flash
+    title: 烧录（需确认）
+    confirm: true
+    condition: "{{steps.build}} not_contains 编译失败"
+    task: |
+      编译结果：{{steps.build}}
+      找到固件文件，用 flash_firmware 烧录。
+
+  - id: test
+    title: 执行测试用例
+    condition: "{{steps.flash}} not_contains 错误"
+    task: |
+      烧录结果：{{steps.flash}}
+      等待 1 秒让板子启动，然后用 run_serial_test 执行测试：
+      测试命令：{{vars.test_commands}}
+      串口：{{vars.serial_port}}
+
+      输出完整测试报告。
+
+  - id: report
+    title: 生成测试报告
+    task: |
+      测试结果：
+      {{steps.test}}
+
+      用 save_test_report 保存报告，标题为"回归测试 - {{vars.project_dir}}"。
+      总结：通过率、失败项、建议。

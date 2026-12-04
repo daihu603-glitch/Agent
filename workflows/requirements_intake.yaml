@@ -1,0 +1,37 @@
+name: 客户需求基线与验收策划
+vars:
+  project_name: ""
+  customer: ""
+  platform: stm32
+  raw_requirements: ""
+  hardware_baseline: ""
+  output_path: ""
+
+steps:
+  - id: clarify
+    title: 需求分解与歧义识别
+    task: |
+      客户：{{vars.customer}}；项目：{{vars.project_name}}；平台：{{vars.platform}}。
+      原始需求：{{vars.raw_requirements}}
+      硬件/环境基线：{{vars.hardware_baseline}}
+      用 query_knowledge 查询 customer_delivery 和对应平台开发知识。
+      把需求拆为 FR/NFR/IF/SAFE，每条给出唯一 ID、量化验收标准、验证方法。
+      单独列出矛盾、缺失输入、假设和必须向客户确认的问题；不要替客户做未确认承诺。
+
+  - id: baseline
+    title: 创建需求基线
+    task: |
+      根据以下分解结果，用 create_requirement_spec 创建需求规格：
+      {{steps.clarify}}
+      项目名 {{vars.project_name}}，客户 {{vars.customer}}，平台 {{vars.platform}}。
+      输出路径 {{vars.output_path}}（若为空使用默认路径）。
+      所有条目的 acceptance 必须可执行、可测量；method 只能是工具支持的枚举。
+
+  - id: acceptance_plan
+    title: 验收矩阵与项目输入清单
+    task: |
+      需求基线结果：{{steps.baseline}}
+      用 validate_requirements 校验创建的文件。若失败，修正规格后重新创建。
+      输出验收矩阵：每条需求的测试环境、步骤、样本/循环数、预期、证据文件。
+      列出客户需要提供的原理图/BOM/SDK/源码/账号（不要在文件中保存密码）/样机/验收场景。
+      用 write_file 保存为 acceptance_plan.md。尚未执行任何硬件测试，不得标记 pass。

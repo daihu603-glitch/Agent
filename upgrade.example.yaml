@@ -1,0 +1,16 @@
+# 宿主审核此文件后才执行；模型不能编辑本配置或测试。
+# 目标仓库需有已提交的 main；本机源码/运行目录不能有未提交改动。
+repo: .
+base: main
+github_repository: ""  # 填 owner/repository；只支持 github.com
+output: workspace/upgrade_runs
+source_files:
+  - project_experience.py
+context_files:
+  - test_project_experience.py
+project_doc: 项目说明.md
+max_attempts: 2
+test_timeout: 180
+tests:
+  - ["{python}", "-B", "-m", "unittest", "test_project_experience", "test_evolution", "test_upgrade_pipeline", "-v"]
+# 请按每次问题缩小 source_files 并设置真实回归，不要把测试范围仅限于新功能自身。

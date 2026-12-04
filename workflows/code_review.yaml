@@ -1,0 +1,39 @@
+name: 代码审查
+vars:
+  project_dir: ""
+  focus: ""
+
+steps:
+  - id: read_code
+    title: 读取项目代码
+    task: |
+      用 list_files 列出 {{vars.project_dir}} 下的源文件。
+      然后用 read_file 读取主要源文件（main.c、外设驱动 .c/.h）。
+      重点关注：{{vars.focus}}（如果为空则全面审查）。
+      输出：文件列表和代码内容摘要。
+
+  - id: review
+    title: 按清单审查
+    task: |
+      代码内容：
+      {{steps.read_code}}
+
+      用 query_knowledge 查询 "HAL 代码审查清单" 和 "引脚分配规则"。
+      逐条对照检查清单审查代码，标注：
+      - [PASS] 通过项
+      - [WARN] 潜在问题
+      - [FAIL] 必须修复
+
+      对每个问题给出具体修复建议和代码示例。
+
+  - id: report
+    title: 输出审查报告
+    task: |
+      审查结果：
+      {{steps.review}}
+
+      整理为结构化报告，用 write_file 保存为 code_review_report.md：
+      - 总体评价（一句话）
+      - 必须修复的问题（按严重程度排序）
+      - 建议优化项
+      - 修复代码片段

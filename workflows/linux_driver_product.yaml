@@ -1,0 +1,73 @@
+name: Linux 内核驱动客户交付
+vars:
+  spec_path: ""
+  project_dir: ""
+  kdir: ""
+  module_name: ""
+  version: 0.1.0
+  use_wsl: "false"
+
+steps:
+  - id: baseline
+    title: 驱动需求与内核基线
+    task: |
+      用 validate_requirements 校验 {{vars.spec_path}}。
+      用 linux_environment_check 检查 KDIR={{vars.kdir}}；读取驱动源码、Makefile/Kbuild、DTS 和客户接口约定。
+      用 query_knowledge 查询 linux_driver 知识。列出目标内核版本、配置、ABI、设备树和硬件待确认项。
+
+  - id: design
+    title: 驱动模型与接口设计
+    task: |
+      基线：{{steps.baseline}}
+      设计 probe/remove、设备树、电源时钟、中断/DMA、并发锁、用户 ABI、超时与错误路径。
+      设计正常/异常/并发/卸载/长稳测试，用 update_traceability 为每条需求写 design/tests。
+      保存 design.md 和 driver_test_plan.md。
+
+  - id: implement
+    title: 驱动实现与静态检查
+    task: |
+      设计：{{steps.design}}
+      在 {{vars.project_dir}} 实现，检查资源释放、copy_to/from_user、IOCTL 边界、ISR 上下文和 DMA 生命周期。
+      用 linux_driver_static_check 扫描，用 check_devicetree 检查实际 DTS。
+      用 update_traceability 更新 code/tests，输出修改文件与剩余风险。
+
+  - id: build
+    title: 交叉编译
+    retry: 3
+    task: |
+      实现：{{steps.implement}}
+      用 build_linux_driver 编译 {{vars.project_dir}}，KDIR={{vars.kdir}}，use_wsl={{vars.use_wsl}}。
+      失败最小修复并重编。输出 .ko、vermagic、SHA256；用 record_build_environment 记录环境。
+
+  - id: deploy
+    title: 上传与加载驱动（确认）
+    confirm: true
+    task: |
+      构建：{{steps.build}}
+      用 device_health 确认目标 Linux 在线且内核与 KDIR 匹配。
+      用 device_upload 上传 .ko 到 /tmp/embedded_agent/，用 device_driver_test 执行加载、lsmod、dmesg、卸载。
+      失败时 device_capture_logs 保存 Oops，不重复盲目加载。
+
+  - id: acceptance
+    title: 驱动功能/异常/压力验收
+    task: |
+      部署：{{steps.deploy}}
+      按规格执行设备打开读写、IOCTL、并发、边界、超时、热插拔、反复加载卸载和长稳。
+      检查 dmesg、资源泄漏、内核 taint；必要时建议 KASAN/lockdep 内核并单独验证。
+      真实结果逐项 record_acceptance_result，保存原始证据。
+
+  - id: trace
+    title: 追踪与交付门禁
+    task: |
+      构建：{{steps.build}}
+      部署：{{steps.deploy}}
+      验收：{{steps.acceptance}}
+      更新 traceability，生成 traceability_report 和 check_delivery_gate，列出所有阻塞项。
+
+  - id: deliver
+    title: 驱动交付包（确认）
+    confirm: true
+    task: |
+      门禁：{{steps.trace}}
+      DELIVERY_PASS 时才 package_delivery：.ko、源码、Kbuild、DTS、用户测试程序、接口/部署文档、内核配置和报告。
+      verify_delivery_package 校验；否则不得声称完成客户交付。

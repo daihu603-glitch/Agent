@@ -94,7 +94,7 @@ class MCPStdioTests(unittest.TestCase):
         names = {tool["name"] for tool in descriptors}
         status = responses[2]["result"]["structuredContent"]
         self.assertGreaterEqual(status["tools_count"], 100)
-        self.assertEqual(len(descriptors), status["tools_count"] + 1)
+        self.assertEqual(len(descriptors), status["tools_count"] + 2)
         self.assertEqual(len(names), len(descriptors))
         self.assertTrue({"calculator", "project_read_file", "run_project_command", "search_memory",
                          "propose_memory", "search_skills", "workbench_status"}.issubset(names))
@@ -109,6 +109,15 @@ class MCPStdioTests(unittest.TestCase):
         self.assertEqual(calculator["result"]["structuredContent"]["status"], "completed")
         self.assertEqual(Path(status["project_root"]), self.project)
         self.assertFalse(status["key_configured"])
+
+    def test_read_task_reports_and_reject_invalid_limits(self):
+        result = self.call("workbench_reports", {"limit": 5})
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["structuredContent"]["reports"], [])
+        responses, _ = self.exchange([request(i + 2, "tools/call", {
+            "name": "workbench_reports", "arguments": arguments})
+            for i, arguments in enumerate(({"limit": True}, {"limit": 0}, {"limit": 101}, {"extra": 1}))])
+        self.assertTrue(all(row["error"]["code"] == -32602 for row in responses))
 
     def test_every_supported_version_and_unknown_version_negotiation(self) -> None:
         for version in (*stdio_server.SUPPORTED_VERSIONS, "2099-01-01"):

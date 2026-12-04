@@ -28,12 +28,17 @@ READ_ONLY_TOOLS = frozenset({
     "project_list_files", "inspect_dev_project", "project_search",
     "search_memory", "search_session_history", "search_skills", "load_skill",
     "read_skill_resource", "query_knowledge", "list_knowledge", "git_status",
-    "git_diff", "workbench_status",
+    "git_diff", "workbench_status", "workbench_reports",
 })
 STATUS_TOOL = {
     "name": "workbench_status",
     "description": "Report the bound project, available tools and model configuration status; never calls a model or returns API key values.",
     "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+}
+REPORTS_TOOL = {
+    "name": "workbench_reports",
+    "description": "Read recent local Agent task progress, outcomes and Crosswalk delivery state. Does not run a task or approve actions.",
+    "input_schema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100}}, "additionalProperties": False},
 }
 
 
@@ -130,6 +135,9 @@ class StdioServer:
             raise ProtocolError(-32602, "Invalid params: name must be a string and arguments an object")
         if name == STATUS_TOOL["name"] and arguments:
             raise ProtocolError(-32602, "workbench_status takes no arguments")
+        if name == REPORTS_TOOL["name"] and (set(arguments) - {"limit"} or
+                type(arguments.get("limit", 20)) is not int or not 1 <= arguments.get("limit", 20) <= 100):
+            raise ProtocolError(-32602, "workbench_reports limit must be an integer from 1 to 100")
         return self._call_tool(name, arguments)
 
     def _list_tools(self) -> list[dict]:
@@ -137,6 +145,7 @@ class StdioServer:
         descriptors = list(tools)
         if not any(item["name"] == STATUS_TOOL["name"] for item in descriptors):
             descriptors.append(STATUS_TOOL)
+        descriptors.append(REPORTS_TOOL)
         result = []
         for item in descriptors:
             schema = item.get("input_schema", {"type": "object", "properties": {}})
@@ -152,8 +161,8 @@ class StdioServer:
 
     def _call_tool(self, name: str, arguments: dict) -> dict:
         try:
-            if name == STATUS_TOOL["name"]:
-                data = self.core.dispatch("status", {})
+            if name in {STATUS_TOOL["name"], REPORTS_TOOL["name"]}:
+                data = self.core.dispatch("status" if name == STATUS_TOOL["name"] else "reports", arguments)
                 text = json.dumps(data, ensure_ascii=False, allow_nan=False)
                 failed = False
             else:

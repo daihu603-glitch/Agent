@@ -26,6 +26,7 @@ python integrations/desktop/workbench.py --project .
 
 ## 资料
 
+- [Muse 与 Codex 接入说明](Muse与Codex接入说明.md)：本机任务汇报、Codex 查询、Muse 授权与后续通知配置。
 - [源码与本机文件说明](源码与本机文件说明.md)：GitHub 上传范围、本机保留文件、新机器获取及 VS Code 提交流程。
 - [环境与资源包安装清单](环境与资源包安装清单.md)：基础必装、Python 依赖、平台选装工具及官网下载入口。
 - [项目说明与迭代记录](项目说明.md)：当前状态、实际验证与已知边界，每次迭代必须更新。

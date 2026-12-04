@@ -71,6 +71,9 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("calculator", {item["name"] for item in result["result"]["tools"]})
         result, _ = self.reply(self.send("run", {"task": "检查项目"}))
         self.assertEqual(result["result"]["status"], "blocked")
+        reports, _ = self.reply(self.send("reports"))
+        self.assertEqual([item["event"] for item in reports["result"]["reports"]], ["blocked", "started"])
+        self.assertNotIn("检查项目", json.dumps(reports))
         result, _ = self.reply(self.send("sessions"))
         self.assertEqual(result["result"]["sessions"], [])
 

@@ -49,6 +49,8 @@ class HostCore:
         self.lock = threading.Lock()
         self.project_id = "project-" + hashlib.sha256(os.fsencode(str(self.project))).hexdigest()[:20]
         self.workspace = self.data_dir / "workspace" / self.project_id
+        from task_reports import TaskReports
+        self.reports = TaskReports(self.workspace, self.project_id)
         os.environ["AGENT_WORKSPACE"] = str(self.workspace)
         from model_settings import load_models, active_settings
         self.model_path = self.data_dir / "model-settings.json"
@@ -146,6 +148,7 @@ class HostCore:
 
     def close(self):
         self.cancelled.set()
+        self.reports.close()
         if self.active_team is not None:
             self.active_team.interrupt()
         for plugin in self.plugins.values():
@@ -154,19 +157,34 @@ class HostCore:
     def _approval(self, operation):
         if self.cancelled.is_set():
             return False
+        if self.approval is not None:
+            self._report_progress("waiting_approval", {})
         return self.approval(operation) is True if self.approval is not None else False
+
+    def _report_progress(self, event, data):
+        try:
+            self.reports.progress(event, data)
+        except Exception:
+            pass
+
+    def _team_event(self, event, data):
+        self.emit(event, data)
+        self._report_progress(event, data)
 
     def _event(self, event, data):
         from runtime_support import redact_data
         if self.cancelled.is_set():
             raise RuntimeError("任务已请求停止；已执行操作的结果仍需核验")
         self.emit(event, redact_data(data))
+        self._report_progress(event, data)
 
     def dispatch(self, method: str, params: dict | None = None, *, prepared=False) -> dict:
         if params is None:
             params = {}
         if not isinstance(params, dict):
             raise ValueError("params 必须是对象")
+        if method == "reports":
+            return self.reports.snapshot(params.get("limit", 20))
         if method == "cancel":
             self.cancelled.set()
             return {"status": "stop_requested", "message": "将在下一模型/工具边界停止，运行中的操作需等待返回"}
@@ -326,14 +344,34 @@ class HostCore:
             raise ValueError("当前有任务或工具正在执行，请等待完成")
         if not prepared:
             self.cancelled.clear()  # Synchronous MCP/direct caller starts a fresh operation here.
+        reporting = method in {"run", "team_run"}
         try:
+            if reporting:
+                try:
+                    self.reports.begin(method)
+                except Exception:
+                    pass
             if self.cancelled.is_set():
-                return {"status": "cancelled", "success": False, "content": "任务已取消", "text": "任务已取消"}
-            if method == "call":
-                return self._call(params)
-            if method == "team_run":
-                return self._run_team(params)
-            return self._run(params)
+                result = {"status": "cancelled", "success": False, "content": "任务已取消", "text": "任务已取消"}
+            elif method == "call":
+                result = self._call(params)
+            elif method == "team_run":
+                result = self._run_team(params)
+            else:
+                result = self._run(params)
+            if reporting:
+                try:
+                    self.reports.finish(result)
+                except Exception:
+                    pass
+            return result
+        except Exception as error:
+            if reporting:
+                try:
+                    self.reports.finish(error=error)
+                except Exception:
+                    pass
+            raise
         finally:
             self.lock.release()
 
@@ -375,7 +413,7 @@ class HostCore:
             raise ValueError("团队任务使用独立阶段会话，请勿指定单聊 session_id")
         self._validate_task(params.get("task", ""))
         self._validate_allowed(params.get("allowed_tools"))
-        team = SerialTeam(self.workspace, self.models, self._run_role, self.emit, self.cancelled)
+        team = SerialTeam(self.workspace, self.models, self._run_role, self._team_event, self.cancelled)
         previous_session = self.current_session
         self.active_team = team
         try:

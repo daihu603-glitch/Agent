@@ -1,7 +1,11 @@
 [mcp_servers.embedded_agent]
 command = "/path/to/python"
 args = ["/path/to/core/integrations/mcp/stdio_server.py", "--project", "/path/project"]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
 
 # Guarded tools are denied by default. To allow per-operation native approval,
 # append "--approval-mode", "dialog" to args in your own client configuration.
 # API keys, when needed by existing tools, are inherited from the environment.
+# workbench_reports reads task progress and delivery state for the bound project.
+# See ../../Muse与Codex接入说明.md for optional notification configuration.

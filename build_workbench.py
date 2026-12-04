@@ -39,6 +39,7 @@ def core_files():
     yield ROOT / "自动升级使用说明.md", "自动升级使用说明.md"
     yield ROOT / "源码与本机文件说明.md", "源码与本机文件说明.md"
     yield ROOT / "环境与资源包安装清单.md", "环境与资源包安装清单.md"
+    yield ROOT / "Muse与Codex接入说明.md", "Muse与Codex接入说明.md"
     for filename in ("项目说明.md", "环境配置与使用说明.md", "智能产品全流程交付智能体架构.md", "待实现功能与方案.md",
                      "任务清单.md", "Agent 项目的持续维护规则.md", "嵌入式、Android、AI 与 OPC UA 产品全流程开发交付智能体.md",
                      "九项修复与实际运行边界.md", "IMPROVEMENTS_2026-11-10.md"):
